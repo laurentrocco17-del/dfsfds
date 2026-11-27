@@ -1,0 +1,353 @@
+do
+    local PC = _G.PC or getgenv().PC
+    if not PC then
+        warn("[NEXUS] PC table not found — load main script first.")
+        return
+    end
+
+    local RS = PC.RS
+    local UIS = PC.UIS
+    local T = PC.T
+    local cfg = PC.cfg
+    local LP = PC.LP
+
+    cfg.crosshairEnabled = cfg.crosshairEnabled or false
+    cfg.crosshairRainbow = cfg.crosshairRainbow or false
+    cfg.crosshairTitleOn = cfg.crosshairTitleOn or false
+    cfg.crosshairTitleRainbow = cfg.crosshairTitleRainbow or false
+    cfg.crosshairTitle = cfg.crosshairTitle or "NEXUS"
+    cfg.crosshairSpin = cfg.crosshairSpin or 1
+    cfg.rainEnabled = false
+
+    local visualPage = PC.pgVisual
+    local function nextY()
+        local highest = 0
+        for _, c in ipairs(visualPage:GetChildren()) do
+            if c:IsA("GuiObject") and c.Visible then
+                local bottom = c.Position.Y.Offset + c.Size.Y.Offset
+                if bottom > highest then highest = bottom end
+            end
+        end
+        return highest + 8
+    end
+
+    local baseY = nextY()
+
+    PC.mkHeader(visualPage, baseY, "CROSSHAIR")
+    PC.btnChX = PC.mkBtn(visualPage, baseY + 28, 1, 0, "CROSSHAIR: OFF", false)
+    PC.btnChRainbow = PC.mkBtn(visualPage, baseY + 58, 1, 0, "RAINBOW: OFF", false)
+    PC.btnChTitle = PC.mkBtn(visualPage, baseY + 88, 1, 0, "TITLE: OFF", false)
+    PC.btnChTitleRb = PC.mkBtn(visualPage, baseY + 118, 1, 0, "TITLE RAINBOW: OFF", false)
+
+    PC.chBox = Instance.new("TextBox")
+    PC.chBox.Parent = visualPage
+    PC.chBox.Size = UDim2.new(1, -8, 0, 24)
+    PC.chBox.Position = UDim2.new(0, 4, 0, baseY + 148)
+    PC.chBox.BackgroundColor3 = T.panel2
+    PC.chBox.Text = cfg.crosshairTitle
+    PC.chBox.PlaceholderText = "crosshair title..."
+    PC.chBox.TextColor3 = T.text
+    PC.chBox.PlaceholderColor3 = T.faint
+    PC.chBox.TextSize = 11
+    PC.chBox.Font = Enum.Font.Gotham
+    PC.chBox.BorderSizePixel = 0
+    PC.chBox.ClearTextOnFocus = false
+    PC.chBox.ZIndex = 103
+    Instance.new("UICorner", PC.chBox).CornerRadius = UDim.new(0, 3)
+    local chBoxS = Instance.new("UIStroke", PC.chBox)
+    chBoxS.Color = T.border
+    chBoxS.Thickness = 1
+
+    PC.chBox.FocusLost:Connect(function()
+        cfg.crosshairTitle = PC.chBox.Text
+    end)
+
+    local chSlider = Instance.new("Frame")
+    chSlider.Parent = visualPage
+    chSlider.Size = UDim2.new(1, -8, 0, 46)
+    chSlider.Position = UDim2.new(0, 4, 0, baseY + 176)
+    chSlider.BackgroundColor3 = T.panel
+    chSlider.BorderSizePixel = 0
+    chSlider.ZIndex = 102
+    Instance.new("UICorner", chSlider).CornerRadius = UDim.new(0, 3)
+    local chSliderS = Instance.new("UIStroke", chSlider)
+    chSliderS.Color = T.border
+    chSliderS.Thickness = 1
+
+    local chTitle = Instance.new("TextLabel")
+    chTitle.Parent = chSlider
+    chTitle.Size = UDim2.new(1, -16, 0, 14)
+    chTitle.Position = UDim2.new(0, 8, 0, 6)
+    chTitle.BackgroundTransparency = 1
+    chTitle.Text = "SPIN SPEED:"
+    chTitle.TextColor3 = T.dim
+    chTitle.TextSize = 9
+    chTitle.Font = Enum.Font.GothamBold
+    chTitle.TextXAlignment = Enum.TextXAlignment.Left
+    chTitle.ZIndex = 103
+
+    PC.chVal = Instance.new("TextLabel")
+    PC.chVal.Parent = chSlider
+    PC.chVal.Size = UDim2.new(1, -16, 0, 14)
+    PC.chVal.Position = UDim2.new(0, 8, 0, 6)
+    PC.chVal.BackgroundTransparency = 1
+    PC.chVal.Text = string.format("%.1f", cfg.crosshairSpin)
+    PC.chVal.TextColor3 = T.text
+    PC.chVal.TextSize = 9
+    PC.chVal.Font = Enum.Font.GothamBold
+    PC.chVal.TextXAlignment = Enum.TextXAlignment.Right
+    PC.chVal.ZIndex = 103
+
+    local chTrack = Instance.new("Frame")
+    chTrack.Parent = chSlider
+    chTrack.Size = UDim2.new(1, -32, 0, 6)
+    chTrack.Position = UDim2.new(0, 16, 0, 28)
+    chTrack.BackgroundColor3 = T.panel2
+    chTrack.BorderSizePixel = 0
+    chTrack.ZIndex = 103
+    Instance.new("UICorner", chTrack).CornerRadius = UDim.new(1, 0)
+    local chTrackS = Instance.new("UIStroke", chTrack)
+    chTrackS.Color = T.border
+    chTrackS.Thickness = 1
+
+    PC.chFill = Instance.new("Frame")
+    PC.chFill.Parent = chTrack
+    PC.chFill.Size = UDim2.new((cfg.crosshairSpin - 0.1) / 99.9, 0, 1, 0)
+    PC.chFill.BackgroundColor3 = T.text
+    PC.chFill.BorderSizePixel = 0
+    PC.chFill.ZIndex = 104
+    Instance.new("UICorner", PC.chFill).CornerRadius = UDim.new(1, 0)
+
+    local chDrag = false
+    local function chUpdate(input)
+        local bp = chTrack.AbsolutePosition.X
+        local bs = chTrack.AbsoluteSize.X
+        local pos = math.clamp((input.Position.X - bp) / bs, 0, 1)
+        PC.chFill.Size = UDim2.new(pos, 0, 1, 0)
+        local v = 0.1 + pos * 99.9
+        cfg.crosshairSpin = v
+        PC.chVal.Text = string.format("%.1f", v)
+    end
+
+    chTrack.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            chDrag = true
+            chUpdate(i)
+        end
+    end)
+    chTrack.InputEnded:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            chDrag = false
+        end
+    end)
+    UIS.InputChanged:Connect(function(i)
+        if chDrag and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+            chUpdate(i)
+        end
+    end)
+
+    local rainY = baseY + 230
+    PC.mkHeader(visualPage, rainY, "RAIN")
+    PC.btnRain = PC.mkBtn(visualPage, rainY + 28, 1, 0, "RAIN (VISUAL + SOUND): OFF", false)
+
+    local chGui = Instance.new("ScreenGui")
+    chGui.Name = "NEXUS_Crosshair"
+    chGui.ResetOnSpawn = false
+    chGui.IgnoreGuiInset = true
+    chGui.DisplayOrder = 999995
+    chGui.Parent = LP:WaitForChild("PlayerGui")
+
+    local chFrame = Instance.new("Frame")
+    chFrame.Name = "CHFrame"
+    chFrame.Size = UDim2.new(0, 80, 0, 80)
+    chFrame.Position = UDim2.new(0.5, -40, 0.5, -40)
+    chFrame.BackgroundTransparency = 1
+    chFrame.Visible = false
+    chFrame.Parent = chGui
+
+    local chTitleLbl = Instance.new("TextLabel")
+    chTitleLbl.Name = "CHTitle"
+    chTitleLbl.Size = UDim2.new(1, 0, 0, 16)
+    chTitleLbl.Position = UDim2.new(0, 0, 1, 2)
+    chTitleLbl.BackgroundTransparency = 1
+    chTitleLbl.Text = cfg.crosshairTitle
+    chTitleLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+    chTitleLbl.TextSize = 13
+    chTitleLbl.Font = Enum.Font.GothamBold
+    chTitleLbl.TextStrokeTransparency = 0.4
+    chTitleLbl.Visible = false
+    chTitleLbl.Parent = chFrame
+
+    local lines = {}
+    for i = 1, 4 do
+        local l = Instance.new("Frame")
+        l.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        l.BorderSizePixel = 0
+        l.AnchorPoint = Vector2.new(0.5, 0.5)
+        l.Position = UDim2.new(0.5, 0, 0.5, 0)
+        l.Parent = chFrame
+        lines[i] = l
+    end
+    lines[1].Size = UDim2.new(0, 2, 0, 12)
+    lines[1].Position = UDim2.new(0.5, 0, 0.5, -18)
+    lines[2].Size = UDim2.new(0, 2, 0, 12)
+    lines[2].Position = UDim2.new(0.5, 0, 0.5, 18)
+    lines[3].Size = UDim2.new(0, 12, 0, 2)
+    lines[3].Position = UDim2.new(0.5, -18, 0.5, 0)
+    lines[4].Size = UDim2.new(0, 12, 0, 2)
+    lines[4].Position = UDim2.new(0.5, 18, 0.5, 0)
+
+    local chDot = Instance.new("Frame")
+    chDot.Name = "CenterDot"
+    chDot.Size = UDim2.new(0, 3, 0, 3)
+    chDot.Position = UDim2.new(0.5, -1.5, 0.5, -1.5)
+    chDot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    chDot.BorderSizePixel = 0
+    chDot.Parent = chFrame
+    Instance.new("UICorner", chDot).CornerRadius = UDim.new(1, 0)
+
+    local spinAngle = 0
+    local part6Dead = false
+    PC.killPart6Crosshair = function() part6Dead = true end
+
+    RS.RenderStepped:Connect(function(dt)
+        if part6Dead then return end
+        if not cfg.crosshairEnabled then
+            chFrame.Visible = false
+            return
+        end
+        chFrame.Visible = true
+        local col
+        if cfg.crosshairRainbow then
+            col = Color3.fromHSV((tick() * 0.3) % 1, 1, 1)
+        else
+            col = Color3.fromRGB(255, 255, 255)
+        end
+        for _, l in ipairs(lines) do
+            l.BackgroundColor3 = col
+            l.Rotation = spinAngle
+        end
+        chDot.BackgroundColor3 = col
+        spinAngle = (spinAngle + dt * cfg.crosshairSpin * 60) % 360
+
+        chTitleLbl.Visible = cfg.crosshairTitleOn
+        chTitleLbl.Text = cfg.crosshairTitle
+        if cfg.crosshairTitleRainbow then
+            chTitleLbl.TextColor3 = Color3.fromHSV((tick() * 0.5) % 1, 1, 1)
+        else
+            chTitleLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+        end
+    end)
+
+    local rainFolder = Instance.new("Folder")
+    rainFolder.Name = "NEXUS_Rain"
+    rainFolder.Parent = workspace
+
+    local rainSound = Instance.new("Sound")
+    rainSound.Name = "NEXUS_RainSound"
+    rainSound.SoundId = "rbxassetid://9112854440"
+    rainSound.Looped = true
+    rainSound.Volume = 0.4
+    rainSound.Parent = game:GetService("SoundService")
+
+    local rainParts = {}
+    local rainSpawned = false
+
+    PC.spawnRain = function()
+        if rainSpawned then return end
+        rainSpawned = true
+        for i = 1, 100 do
+            local part = Instance.new("Part")
+            part.Size = Vector3.new(0.06, 0.06, 1.4)
+            part.Color = Color3.fromRGB(170, 200, 255)
+            part.Material = Enum.Material.Neon
+            part.Transparency = 0.4
+            part.Anchored = true
+            part.CanCollide = false
+            part.CanQuery = false
+            part.CanTouch = false
+            part.CastShadow = false
+            part.Name = "RainDrop"
+            local cam = workspace.CurrentCamera
+            part.Position = cam.CFrame.Position + Vector3.new(
+                math.random(-40, 40),
+                math.random(15, 45),
+                math.random(-40, 40)
+            )
+            part.Parent = rainFolder
+            table.insert(rainParts, part)
+        end
+    end
+
+    PC.clearRain = function()
+        rainSpawned = false
+        for _, p in ipairs(rainParts) do
+            if p and p.Parent then p:Destroy() end
+        end
+        rainParts = {}
+    end
+
+    PC.rainSound = rainSound
+
+    RS.Heartbeat:Connect(function(dt)
+        if not cfg.rainEnabled then return end
+        if #rainParts == 0 then return end
+        local cam = workspace.CurrentCamera
+        local camPos = cam.CFrame.Position
+        for _, drop in ipairs(rainParts) do
+            if drop and drop.Parent then
+                drop.Position = drop.Position - Vector3.new(0, 70 * dt, 0)
+                local dist = (drop.Position - camPos).Magnitude
+                if drop.Position.Y < camPos.Y - 30 or dist > 80 then
+                    drop.Position = Vector3.new(
+                        camPos.X + math.random(-40, 40),
+                        camPos.Y + math.random(20, 45),
+                        camPos.Z + math.random(-40, 40)
+                    )
+                end
+            end
+        end
+    end)
+
+    PC.btnChX.MouseButton1Click:Connect(function()
+        cfg.crosshairEnabled = not cfg.crosshairEnabled
+        PC.btnChX.Text = "CROSSHAIR: " .. (cfg.crosshairEnabled and "ON" or "OFF")
+        PC.btnChX.BackgroundColor3 = cfg.crosshairEnabled and T.accent or T.panel2
+        PC.btnChX.TextColor3 = cfg.crosshairEnabled and T.bg or T.text
+    end)
+
+    PC.btnChRainbow.MouseButton1Click:Connect(function()
+        cfg.crosshairRainbow = not cfg.crosshairRainbow
+        PC.btnChRainbow.Text = "RAINBOW: " .. (cfg.crosshairRainbow and "ON" or "OFF")
+        PC.btnChRainbow.BackgroundColor3 = cfg.crosshairRainbow and T.accent or T.panel2
+        PC.btnChRainbow.TextColor3 = cfg.crosshairRainbow and T.bg or T.text
+    end)
+
+    PC.btnChTitle.MouseButton1Click:Connect(function()
+        cfg.crosshairTitleOn = not cfg.crosshairTitleOn
+        PC.btnChTitle.Text = "TITLE: " .. (cfg.crosshairTitleOn and "ON" or "OFF")
+        PC.btnChTitle.BackgroundColor3 = cfg.crosshairTitleOn and T.accent or T.panel2
+        PC.btnChTitle.TextColor3 = cfg.crosshairTitleOn and T.bg or T.text
+    end)
+
+    PC.btnChTitleRb.MouseButton1Click:Connect(function()
+        cfg.crosshairTitleRainbow = not cfg.crosshairTitleRainbow
+        PC.btnChTitleRb.Text = "TITLE RAINBOW: " .. (cfg.crosshairTitleRainbow and "ON" or "OFF")
+        PC.btnChTitleRb.BackgroundColor3 = cfg.crosshairTitleRainbow and T.accent or T.panel2
+        PC.btnChTitleRb.TextColor3 = cfg.crosshairTitleRainbow and T.bg or T.text
+    end)
+
+    PC.btnRain.MouseButton1Click:Connect(function()
+        cfg.rainEnabled = not cfg.rainEnabled
+        PC.btnRain.Text = "RAIN (VISUAL + SOUND): " .. (cfg.rainEnabled and "ON" or "OFF")
+        PC.btnRain.BackgroundColor3 = cfg.rainEnabled and T.accent or T.panel2
+        PC.btnRain.TextColor3 = cfg.rainEnabled and T.bg or T.text
+        if cfg.rainEnabled then
+            PC.spawnRain()
+            rainSound:Play()
+        else
+            PC.clearRain()
+            rainSound:Stop()
+        end
+    end)
+end
